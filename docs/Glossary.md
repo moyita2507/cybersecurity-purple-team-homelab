@@ -54,3 +54,27 @@ This document serves as a quick reference explaining the "why" and "what for" be
 - **NTDS.dit:** The physical Active Directory database file containing all domain objects (users, groups, computers) and password hashes.
   - *Lab Application:* A high-value Red Team target for offline credential extraction.
 - **SYSVOL:** A shared directory replicated across all Domain Controllers that stores Group Policy Objects (GPOs) and logon scripts.
+
+---
+
+## 6. SIEM & Endpoint Telemetry (Blue Team)
+
+- **SIEM (Security Information and Event Management):** A centralized platform that collects, correlates, and analyzes security logs from servers, endpoints, and network devices to detect threats in real time.
+  - *Lab Application:* **Wazuh** (`192.168.10.20`) aggregates telemetry from `DC01` inside `LabNetwork`.
+- **Wazuh Agent / OSSEC:** A lightweight endpoint agent installed on monitored hosts (`DC01`) that streams Windows Event Logs, intrusion detection alerts, and system telemetry to the Wazuh Manager over TCP port `1514`.
+- **FIM (File Integrity Monitoring):** A security control that monitors critical OS files and registry keys for unauthorized changes, helping detect malware persistence or tampering.
+- **Air-Gapped Deployment:** Installing and operating systems without persistent internet connectivity to prevent data exfiltration or malware spread.
+  - *Lab Application:* `DC01` used a temporary NAT interface solely to download the Wazuh Agent, then immediately returned to strict `LabNetwork` isolation.
+
+---
+
+## 7. Deception & Honeypot Engineering
+
+- **Honeypot (Cowrie):** A decoy system intentionally designed to attract, engage, and log attackers in a controlled sandbox without exposing real production infrastructure.
+  - *Lab Application:* Deployed **Cowrie** on a dedicated 4 W physical mini PC (`honeypot01`, `10.0.0.45:2222`) to capture SSH brute-force attempts and post-exploitation commands.
+- **Principle of Least Privilege:** Running services with only the minimum permissions required.
+  - *Lab Application:* Cowrie executes under a dedicated, unprivileged `cowrie` service account (disabled password login) inside an isolated Python virtual environment—never as `root`.
+- **HASSH Fingerprint:** A network fingerprinting standard for SSH clients and servers that identifies the specific SSH software/tools used by an attacker regardless of IP address.
+- **TTY Session Replay Log:** A timestamped recording of an attacker's interactive terminal session captured by Cowrie (`var/lib/cowrie/tty/`), enabling full forensic playback of attacker TTPs.
+- **32-Bit UEFI (`bootia32.efi`):** A legacy firmware quirk on Intel Bay Trail (Atom) hardware where a 64-bit CPU ships with a 32-bit UEFI bootloader, requiring `bootia32.efi` in `/EFI/boot/` to boot modern 64-bit Linux installers.
+
