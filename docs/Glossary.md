@@ -77,4 +77,6 @@ This document serves as a quick reference explaining the "why" and "what for" be
 - **HASSH Fingerprint:** A network fingerprinting standard for SSH clients and servers that identifies the specific SSH software/tools used by an attacker regardless of IP address.
 - **TTY Session Replay Log:** A timestamped recording of an attacker's interactive terminal session captured by Cowrie (`var/lib/cowrie/tty/`), enabling full forensic playback of attacker TTPs.
 - **32-Bit UEFI (`bootia32.efi`):** A legacy firmware quirk on Intel Bay Trail (Atom) hardware where a 64-bit CPU ships with a 32-bit UEFI bootloader, requiring `bootia32.efi` in `/EFI/boot/` to boot modern 64-bit Linux installers.
+- **`systemd` Service Persistence:** Managing background daemons via Linux `systemd` unit files (`/etc/systemd/system/*.service`) so critical security tools like Cowrie start automatically on boot and restart on failure.
+- **Bay Trail C-State Hardening (`intel_idle.max_cstate=1`):** A Linux kernel boot parameter used to prevent hardware freeze/lockup bugs on Intel Atom Bay Trail CPUs during 24/7 headless operation.
 

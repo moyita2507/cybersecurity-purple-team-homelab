@@ -203,6 +203,17 @@ Simulated an interactive SSH intrusion from the primary host (`10.0.0.209`) targ
 
 ![Cowrie Live Telemetry](assets/images/phase6_cowrie_telemetry.png)
 
+### 6.5 24/7 Headless Stability & `systemd` Persistence
+To resolve known Intel Bay Trail Linux freeze/HDMI-blanking bugs and guarantee unattended 24/7 operation:
+- **GRUB Kernel Hardening:** Appended `nomodeset intel_idle.max_cstate=1` to `GRUB_CMDLINE_LINUX_DEFAULT` and ran `update-grub` to prevent Atom Z3735F C-state lockups.
+- **24/7 Power & Wi-Fi Stability:** Masked `sleep.target`, `suspend.target`, `hibernate.target`, and `hybrid-sleep.target`, and disabled Realtek Wi-Fi power management (`options r8723bs rtw_power_mgnt=0 rtw_enusbss=0`).
+
+![Bay Trail Hardening](assets/images/phase6_baytrail_hardening.png)
+
+- **`systemd` Service Persistence:** Created and enabled `/etc/systemd/system/cowrie.service` (`Type=simple`, unprivileged `cowrie` user, auto-restart on failure) so Cowrie launches automatically on boot.
+
+![Cowrie Systemd Service](assets/images/phase6_cowrie_systemd.png)
+
 ---
 
 *Next phases will cover forwarding Cowrie JSON telemetry into Wazuh SIEM, deploying vulnerable Docker targets (OWASP Juice Shop / DVWA), and Purple Team detection engineering exercises.*
