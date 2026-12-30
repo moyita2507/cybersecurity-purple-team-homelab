@@ -3,7 +3,8 @@
 ![Status](https://img.shields.io/badge/Status-Infrastructure%20Complete-brightgreen)
 ![Role](https://img.shields.io/badge/Focus-Purple%20Team%20%7C%20SOC%20%7C%20AD-blueviolet)
 ![SIEM](https://img.shields.io/badge/SIEM-Wazuh-00a9e0)
-![OS](https://img.shields.io/badge/Servers-Windows%20Server%202022%20%7C%20Ubuntu%2026.04%20LTS-orange)
+![OS](https://img.shields.io/badge/Servers-Windows%20Server%202022%20%7C%20Ubuntu%2026.04%20%7C%20Debian%2013-orange)
+![Honeypot](https://img.shields.io/badge/Honeypot-Cowrie%20SSH-red)
 ![Containers](https://img.shields.io/badge/Containers-Docker-2496ED)
 
 **Author:** Adrian  
@@ -22,8 +23,10 @@ flowchart TB
         Host["Primary Host (Windows 11)<br/>i7-13650HX | 16 GB RAM | VirtualBox"]
         Mesh["Wi-Fi 7 Mesh Node<br/>(Ethernet Uplink)"]
         LinuxSrv["Secondary Physical Server (Headless)<br/>AMD Phenom II X4 | 4 GB RAM<br/>Ubuntu Server 26.04 LTS + Docker"]
+        Honeypot["Dedicated Physical Honeypot (Headless)<br/>Intel Atom Z3735F | 2 GB RAM | 4W<br/>Debian 13 + Cowrie SSH Honeypot (10.0.0.45:2222)"]
         Host -- "SSH Administration" --> Mesh
         Mesh --- LinuxSrv
+        Host -- "SSH Admin (22) & Attack Sim (2222)" --> Honeypot
     end
 
     subgraph LabNet["Isolated Internal Network (LabNetwork: 192.168.10.0/24)"]
@@ -165,4 +168,41 @@ Following agent deployment, the Wazuh Manager established a bidirectional commun
 
 ---
 
-*End of Infrastructure Provisioning Phase. Next phases will cover Red Team attacker provisioning, vulnerable Docker targets, and Purple Team detection engineering exercises.*
+## Phase 6: Dedicated Physical SSH Honeypot (Cowrie)
+
+To expand Blue Team deception and threat-intelligence capabilities with minimal power consumption (~4 W TDP for 24/7 operation), a repurposed OEM mini PC (**Intel Atom Z3735F**, 4 cores, 2 GB RAM, Realtek RTL8723BS SDIO Wi-Fi) was deployed as a dedicated headless SSH honeypot (`honeypot01`).
+
+> **Security Architecture Decision (Segmentation):** Although 2 GB RAM could technically host both a honeypot and a network DNS sinkhole (Pi-hole), the mini PC was intentionally dedicated exclusively to deception (`Cowrie`) to preserve strict segmentation between decoy/attack-surface hosts and critical network infrastructure.
+
+### 6.1 32-Bit UEFI Bootloader Engineering & Headless Debian 13 Deployment
+Because Intel Bay Trail Atom systems ship with a **32-bit UEFI firmware** while modern 64-bit Linux ISOs (`amd64`) ship only `bootx64.efi`, standard bootable media fails to initialize.
+- Flashed **Debian 13 (`debian-13.8.0-amd64-netinst.iso`)** to USB via Rufus (`GPT`, `UEFI non-CSM`, `FAT32`).
+- Injected the 32-bit EFI bootloader (`bootia32.efi`) into `/EFI/boot/` to enable 64-bit OS installation on 32-bit UEFI hardware.
+- Performed a minimal headless installation (`SSH server` + `standard system utilities` only) with native `r8723bs` / `non-free-firmware` Wi-Fi support.
+
+![Debian 13 Bare-Metal Boot on Atom Z3735F](assets/images/phase6_debian_boot.jpg)
+
+### 6.2 Headless Remote Administration
+Verified SSH connectivity from the Windows 11 host to `honeypot01` (`10.0.0.45`), allowing peripherals to be disconnected for standalone 24/7 operation.
+
+![Headless SSH Verification](assets/images/phase6_ssh_headless.png)
+
+### 6.3 Cowrie SSH Honeypot Deployment (Least Privilege)
+- Created a dedicated, unprivileged service account (`cowrie`, password login disabled) so the honeypot never executes with `root` privileges.
+- Cloned the official **Cowrie** repository into an isolated Python 3.13 virtual environment (`cowrie-env`), installed dependencies, and launched the daemon listening on TCP port `2222` (keeping real administrative SSH isolated on port `22`).
+
+![Cowrie Running](assets/images/phase6_cowrie_running.png)
+
+### 6.4 Adversarial Simulation & Live Telemetry Validation
+Simulated an interactive SSH intrusion from the primary host (`10.0.0.209`) targeting `10.0.0.45:2222`:
+- **Attacker Perspective:** Cowrie accepted decoy credentials (`root/admin123false`) and presented an emulated Debian root shell (`root@svr04:~#`), allowing simulated post-exploitation commands (`whoami`, `uname -a`, `cat /etc/passwd`, `exit`) without touching the real host OS.
+
+![Simulated Attacker Session](assets/images/phase6_attacker_session.png)
+
+- **Defender Perspective (`cowrie.log`):** Confirmed real-time capture of source IP (`10.0.0.209`), remote SSH client banner (`OpenSSH_for_Windows_9.5`), **HASSH client fingerprint** (`701158e75b508e76f0410d5d22ef9df0`), attempted credentials, full command history, and a recorded **TTY session replay log** (`var/lib/cowrie/tty/...`).
+
+![Cowrie Live Telemetry](assets/images/phase6_cowrie_telemetry.png)
+
+---
+
+*Next phases will cover forwarding Cowrie JSON telemetry into Wazuh SIEM, deploying vulnerable Docker targets (OWASP Juice Shop / DVWA), and Purple Team detection engineering exercises.*
